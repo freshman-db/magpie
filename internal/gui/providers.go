@@ -3396,6 +3396,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				pr.CountFree = in.CountFree
 				pr.Billing = in.Billing
 				pr.NativeCompaction = in.NativeCompaction
+				pr.Compress = in.Compress
 				pr.MagpieUserAgent = in.MagpieUserAgent
 				pr.AuthHeader = in.AuthHeader
 				pr.Decisions = in.Decisions
@@ -3908,6 +3909,11 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				// busy, set with `magpie provider set <id> patience=`
 				if in.Patience == 0 && old != nil {
 					in.Patience = old.Patience
+				}
+				// and opt-in HTTP request body compression, set with
+				// `magpie provider set <id> compress=`
+				if in.Compress == "" && old != nil {
+					in.Compress = old.Compress
 				}
 				// each account's own proxy likewise: {} clears them
 				if in.AccountProxies == nil && old != nil {

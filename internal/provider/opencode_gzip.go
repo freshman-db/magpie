@@ -51,17 +51,14 @@ func OpenCodeCompressed(req *http.Request, body []byte) int {
 		req.URL == nil || req.URL.Scheme != "https" || !openCodeHost(req.URL.Hostname()) {
 		return len(body)
 	}
-	if enc := req.Header.Get("Content-Encoding"); enc != "" && !strings.EqualFold(enc, "identity") {
+	if alreadyEncoded(req) {
 		return len(body) // already encoded: never twice
 	}
 	z, err := openCodeGzip(body)
 	if err != nil {
 		return len(body) // as OpenCode, a failure sends it plain
 	}
-	SetBody(req, z)
-	req.Header.Del("Content-Length")
-	req.Header.Set("Content-Encoding", "gzip")
-	return len(z)
+	return setEncodedBody(req, z, "gzip")
 }
 
 // openCodeGzip is body gzipped as the zlib in OpenCode's Bun writes it:

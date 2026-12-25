@@ -600,6 +600,14 @@ type Provider struct {
 	// with `magpie provider set <id> socket=`.
 	Socket string `json:"socket,omitempty"`
 
+	// Compress compresses HTTP POST request bodies sent to a custom or
+	// key-based provider (compress.go): CompressZstd ("zstd"),
+	// CompressGzip ("gzip"), or "" (default / CompressOff) to send them
+	// plain. Set with `magpie provider set <id> compress=`. Only a custom
+	// or key-based provider with an endpoint takes it (TakesCompress);
+	// /compact requests stay plain.
+	Compress string `json:"compress,omitempty"`
+
 	// NativeCompaction has Codex's compaction_trigger go to the provider
 	// as Codex sent it, and the compaction the provider writes back go to
 	// Codex as it came (#1099), where magpie otherwise asks the model for
@@ -2404,6 +2412,9 @@ func AddCopy(p Provider, from string) (string, error) {
 	if p.Socket == "" {
 		p.Socket = src.Socket
 	}
+	if p.Compress == "" {
+		p.Compress = src.Compress
+	}
 	p.MagpieUserAgent = p.MagpieUserAgent || src.MagpieUserAgent
 	if p.Website == "" {
 		p.Website = src.Website
@@ -2799,6 +2810,11 @@ func normalize(p Provider) Provider {
 		p.Socket = v
 	} else {
 		p.Socket = ""
+	}
+	if v, ok := ParseCompress(p.Compress); ok {
+		p.Compress = v
+	} else {
+		p.Compress = ""
 	}
 	p.Key = strings.TrimSpace(p.Key)
 	p.Proxy = strings.TrimSpace(p.Proxy)

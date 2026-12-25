@@ -74,14 +74,11 @@ func CodexCompressed(req *http.Request, body []byte) int {
 	if req.Method != http.MethodPost || codexZstdOff.Load() || !codexTurnURL(req.URL) {
 		return len(body)
 	}
-	if enc := req.Header.Get("Content-Encoding"); enc != "" && !strings.EqualFold(enc, "identity") {
+	if alreadyEncoded(req) {
 		return len(body) // already encoded: as Codex, never twice
 	}
 	z := codexZstd.EncodeAll(body, make([]byte, 0, len(body)/8+64))
-	SetBody(req, z)
-	req.Header.Del("Content-Length")
-	req.Header.Set("Content-Encoding", "zstd")
-	return len(z)
+	return setEncodedBody(req, z, "zstd")
 }
 
 // codexTurnURL is CodexBase's /responses, where Codex sends a turn.

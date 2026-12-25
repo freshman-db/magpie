@@ -21,6 +21,15 @@ func (p Provider) SignsWithAccessKey() bool {
 	return p.Account == nil && p.Key == "" && p.AccessKeyID != "" && p.SecretAccessKey != "" && p.IsBedrock()
 }
 
+// ResignBody signs req again after its body changed, when p signs the
+// body (Bedrock's AWS access key); other providers sign no body.
+func (p Provider) ResignBody(req *http.Request) error {
+	if !p.SignsWithAccessKey() {
+		return nil
+	}
+	return p.signAWS(req, nil)
+}
+
 // awsNow is the time a request is signed at; a test holds it.
 var awsNow = time.Now
 

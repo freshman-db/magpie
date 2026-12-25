@@ -102,6 +102,9 @@ const providerUsage = `usage:
                                           over HTTP when it can't, and over HTTP alone for 10m once the host
                                           refuses it; socket=on tries it every turn; socket=off sends them
                                           over HTTP alone; socket=default, auto on api.openai.com, else off
+                                          compress=zstd|gzip|off compresses HTTP POST request bodies sent to
+                                          a custom or key provider (except /compact); compress=off, the
+                                          default, sends them plain
                                           errors=pass sends the agent its errors as the vendor sent them:
                                           asked once, nothing read into them, no other provider tried;
                                           errors=magpie, the default, has magpie handle them
@@ -1372,6 +1375,9 @@ func showProviderAsking(p provider.Provider, ask bool) error {
 	} else if p.SocketByDefault() {
 		kv("socket", "auto (default)")
 	}
+	if p.Compress != "" {
+		kv("compress", p.Compress)
+	}
 	switch {
 	case p.Account != nil:
 		who := p.AccountShown(p.Account.User)
@@ -1532,6 +1538,7 @@ func applyPairs(p *provider.Provider, pairs []string) error {
 	workspace := ""
 	quotaEdits := map[string]quotaGroupEdit{}
 	compactionSet, decisionsSet := false, false
+	prevCompress := p.Compress
 	for _, kv := range pairs {
 		k, v, ok := strings.Cut(kv, "=")
 		if !ok {
@@ -1823,6 +1830,13 @@ func applyPairs(p *provider.Provider, pairs []string) error {
 				return fmt.Errorf("socket=auto|on|off|default, not %q", v)
 			}
 			p.Socket = s
+		case "compress":
+			// opt-in HTTP POST request body compression (compress.go)
+			c, ok := provider.ParseCompress(v)
+			if !ok {
+				return fmt.Errorf("compress=zstd|gzip|off, not %q", v)
+			}
+			p.Compress = c
 		case "patience":
 			// how long a request to the provider alone is kept while it
 			// is busy, as a group's Patience (zoecats on Discord)
@@ -2088,6 +2102,11 @@ func applyPairs(p *provider.Provider, pairs []string) error {
 	}
 	if p.Socket != "" && p.Socket != provider.SocketOff && !p.TakesSocket() {
 		return fmt.Errorf("socket=%s: %s has no Responses API of its own to speak a WebSocket to; only ChatGPT or a provider with responses= and a key can", p.Socket, p.Name)
+	}
+	if p.Compress != "" && !p.TakesCompress() {
+		got := p.Compress
+		p.Compress = prevCompress
+		return fmt.Errorf("compress=%s: %s isn't a custom or key provider with a base URL; signed-in accounts and subscriptions don't take compress=", got, cmp.Or(p.Name, p.ID))
 	}
 	if decisionsSet && !p.TakesDecisions() {
 		// told now that the other pairs are in (url= can make it Azure's):

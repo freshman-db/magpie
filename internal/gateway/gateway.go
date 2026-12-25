@@ -9923,19 +9923,25 @@ func (s *Server) forwardOnce(ctx context.Context, p provider.Provider, to provid
 	sent := len(body)
 	// to another magpie, against a body it kept before (remote_dict.go)
 	dict, dsent := sendDict(p, req, body)
-	if dict != nil {
+	switch {
+	case dict != nil:
 		sent = dsent
-	}
-	if p.Account != nil && p.Account.Agent == "codex" {
+	case p.Account != nil && p.Account.Agent == "codex":
 		// a turn goes zstd-compressed, as Codex's own client sends it;
 		// sent plain, ChatGPT answered a 1.1 MB one 503 (ylorn on X)
 		sent = provider.CodexCompressed(req, body)
-	}
-	if provider.OpenCodeURL(req.URL.String()) {
+	case provider.OpenCodeURL(req.URL.String()):
 		// gzipped, as OpenCode 2.4.3 and later send their gateway every
 		// body: a plain one under 2.4's User-Agent is no OpenCode's
 		// (opencode_gzip.go; CorrectRoad on X)
 		sent = provider.OpenCodeCompressed(req, body)
+	case p.Compress != "" && p.TakesCompress():
+		// opt-in HTTP request body compression (compress.go)
+		sent = provider.ProviderCompressed(req, body, p.Compress)
+		// Bedrock's SigV4 signs the body bytes, so sign them compressed
+		if err := p.ResignBody(req); err != nil {
+			return nil, err
+		}
 	}
 	// the bytes go on the wire whether the vendor answers or not, counted
 	// for the request's ledger row (#4456)
